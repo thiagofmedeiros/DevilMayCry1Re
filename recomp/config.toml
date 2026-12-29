@@ -1,0 +1,20 @@
+# PS2Recomp configuration for Devil May Cry (USA) SLUS-20216 v1.10
+# The ELF ships with a full symbol table, so the built-in analyzer can be used:
+#   ps2_analyzer extracted/SLUS_202.16 recomp/config.toml   (regenerates stubs/skip)
+#   ps2_recomp   recomp/config.toml
+[general]
+input = "../extracted/SLUS_202.16"
+output = "../build/generated"
+single_file_output = false
+output_worker_threads = 0
+patch_syscalls = false
+patch_cop0 = true
+patch_cache = true
+# Overlay sections (t_*) are loaded at 0x1F00000 from disc at runtime; they are
+# handled by the runtime overlay loader in game/dmc1_override.cpp.
+stubs = []
+skip = []
+
+[patches]
+# Cheats are applied at runtime (toggleable from the launcher), not baked in here.
+instructions = []

@@ -1,0 +1,1 @@
+PCSX2 a06903e805d0e83612fc38d035aeb565ff3cd3e3 (Wed Dec 23 20:24:36 2026 +0000), https://github.com/pcsx2/pcsx2

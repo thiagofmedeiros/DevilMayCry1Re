@@ -1,0 +1,44 @@
+# Devil May Cry (PS2) – Static Recompilation
+
+Native Windows build of *Devil May Cry* (USA, SLUS-20216 v1.10), produced by statically
+recompiling the original EE program with [PS2Recomp](https://github.com/ran-j/PS2Recomp).
+You must supply your own disc image; no game data is included.
+
+## Build
+```
+bash tools/build_all.sh "<path to>/SLUS-20216 (1.10).iso"
+```
+Steps: ISO extract → `ps2_analyzer` → `ps2_recomp` (≈10k C++ files in `recomp/gen`) → MSVC build of
+`build/Release/dmc1_recomp.exe` (runtime + generated code + `game/` overrides).
+
+## Play
+Run `build/Release/dmc1_recomp.exe` with no arguments: the launcher opens (pick the ISO once; it is unpacked into `game/` next to the program). `dmc1_recomp.exe <SLUS_202.16>` boots an ELF directly.
+
+| Option | Implementation |
+|---|---|
+| Aspect 4:3 / 16:9 | `game/dmc1_override.cpp` wraps `sceVu0ViewScreenMatrix` (0x103328), scales horizontal projection by 3/4 (Hor+), presenter outputs 16:9 |
+| Resolution up to 3840×2160 | `PS2Runtime::setOutputResolution`, fullscreen = borderless |
+| Smooth edges | Internal scale × 1.5 (4K: 8x → 12x), FXAA at that size, then an exact area average down to the display (`present.fx`). A PS2 field has 224 lines, so 8x alone has fewer lines than a 4K display. No FXAA during movies; off at the original resolution |
+| Sharpen the picture | Contrast-adaptive sharpening after that average (`present.fx`), not on movies. `shaders/present.fs` does the same for the OpenGL path |
+| SeedVR2 movies | `tools/upscale_videos.py` (SeedVR2 on CUDA, then H.264 x264 slow/CRF 18 as in FearEffectRe) → `mods/movies/*.mp4`; decoded with Direct3D 11 by `game/dmc1_movie_player.cpp`; each picture takes the place of the disc's picture with the same number (`game/dmc1_movies.cpp`, `third_party/pcsx2/host/gs_movie.cpp`) |
+| Sharper textures | made ahead by `tools/make_textures.py` → `textures/`; shown by `third_party/pcsx2/host/gs_hd_textures.cpp`, which makes missing ones while playing |
+| Repainted HD Collection textures | made ahead by `tools/hd_textures.py` → `textures_hd/`, looked up before `textures/` (see below) |
+| Infinite health | wraps `Life_down_set` (0x1B6F10) and restores player life (`+0x10A6`) |
+| Fog | `ThinFog` in `third_party/pcsx2/host/gs_dmc1.cpp`: how much of the fog value of every vertex stays (100, 50 or 0 %). The HD Collection has none in Dante's office and about half at the castle gate and on characters in the last fight |
+| Experience (red orbs) ×1–×10 | `dmc1_orb_multiplier.cpp`: multiplies every gain of the orb counter (0x754624) and the mission bonus; ranks still use the orbs really collected |
+
+## Making the textures
+Needs an NVIDIA graphics card. In `tools`: `pip install -r requirements.txt`, and the network
+[4xNomos8kHAT-L_otf](https://github.com/Phhofm/models) in `tools/models`.
+```
+python tools/make_textures.py     # every texture, from the disc
+python tools/hd_textures.py       # optional, afterwards: those Capcom repainted, from your own HD Collection (Steam)
+```
+Most textures of the HD Collection are the PS2's, enlarged and sharpened automatically; the ones that were really repainted and
+look better are listed in `tools/hd_textures.txt`. They get the PS2's colours and transparency. Then tick
+*Use repainted HD Collection textures* in the launcher. The results contain Capcom's artwork: do not share them.
+
+## Runtime changes made to PS2Recomp (third_party)
+- MSVC fixes (`__attribute__` → `__forceinline`) in GS backend.
+- `setOutputResolution`, display aspect, host frame provider, GPU post shader in `ps2_runtime.cpp`.
+- `ps2_stubs::setCdStreamHook` in `CD.cpp` for HD movie switching.

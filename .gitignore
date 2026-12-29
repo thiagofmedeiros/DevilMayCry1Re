@@ -1,0 +1,60 @@
+# From the game disc, or made from it: never to be published. tools/build_all.sh makes them from your own disc image.
+/extracted/
+/extracted_list.txt
+/recomp/gen/
+/recomp/output/
+/recomp/vu1/
+/recomp/vu1_images/
+/recomp/analyzed.toml
+/recomp/recomp.log
+/symbols.txt
+*.iso
+*.bin.ecm
+*.PSS
+*.p2s
+
+# Built
+/build/
+/out/
+/cmake-build-*/
+/third_party/PS2Recomp/out/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.lib
+*.ilk
+
+# Downloaded: the AI models and their Python (ai/setup_seedvr2.ps1, tools/make_textures.py)
+/ai/seedvr2/
+/third_party/SeedVR2/
+/tools/models/
+*.safetensors
+*.gguf
+*.pth
+
+# Made while playing or testing
+/mods/
+/scratch_test/
+/shader_cache/
+/texture_cache/
+dmc1_settings.ini
+perf_pc.txt
+*.log
+*.ppm
+*.pgm
+*.wav
+*.mkv
+
+# Editors, Python, system
+/.idea/
+.vs/
+.vscode/
+/.claude/settings.local.json
+CMakeUserPresets.json
+__pycache__/
+*.pyc
+venv/
+.env
+Thumbs.db
+desktop.ini

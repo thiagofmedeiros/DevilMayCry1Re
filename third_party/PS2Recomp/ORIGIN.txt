@@ -1,0 +1,1 @@
+PS2Recomp d21b8ac6cdb50e76e9f5417619cc07d5b4b4dac9 (Tue Dec 22 12:21:56 2026 -0300), https://github.com/ran-j/PS2Recomp, with local changes

@@ -1,0 +1,14 @@
+# DMC1 (SLUS-20216 v1.10) cheats. Addresses are EE virtual addresses in main ELF.
+# Derived from symbol table: Life_down_set @ 0x001B6F10 is the only routine that
+# subtracts damage from the *player* work's life field (+0x10A6). Callers are all
+# enemy-attack handlers (Em*_dm_ck, Pl_damage_*, Sat_damage, ...).
+
+[[cheat]]
+id = "infinite_health"
+name = "Infinite Health"
+description = "Enemy attacks no longer reduce Dante's vitality."
+# subu $v1,$v1,$a2 -> nop  (two damage paths: normal / clamp-to-zero branch)
+writes = [
+  { addr = 0x001B73D0, orig = 0x00661823, value = 0x00000000 },
+  { addr = 0x001B73F0, orig = 0x00661823, value = 0x00000000 },
+]

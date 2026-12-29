@@ -1,0 +1,38 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Devil May Cry Re",
+  "inputs": [
+    {
+      "id": "disc", "label": "Disc", "role": "disc",
+      "help": "Your disc image (.iso) of the USA PlayStation 2 release, serial SLUS-20216 (v1.10).",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "ids": ["SLUS-20216"] },
+      "dumps": [{ "name": "SLUS-20216 (1.10).iso", "size": 4698767360 }]
+    }
+  ],
+  "start": {
+    "program": ["dmc1_recomp.exe"],
+    "args": []
+  },
+  "groups": [{ "id": "Picture" }, { "id": "Cheats", "advanced": true }],
+  "settings": [
+    { "id": "resolution", "label": "Resolution", "in": "ini", "file": "dmc1_settings.ini", "section": "settings", "group": "Picture",
+      "choices": [
+        { "label": "Original", "values": { "resolution": "0", "width": "640", "height": "448" } },
+        { "label": "720p", "values": { "resolution": "1", "width": "1280", "height": "720" } },
+        { "label": "1080p", "values": { "resolution": "2", "width": "1920", "height": "1080" } },
+        { "label": "1440p", "values": { "resolution": "3", "width": "2560", "height": "1440" } },
+        { "label": "4K", "values": { "resolution": "4", "width": "3840", "height": "2160" } }
+      ] },
+    { "id": "widescreen", "label": "Widescreen", "in": "ini", "file": "dmc1_settings.ini", "section": "settings", "group": "Picture",
+      "help": "16:9 picture that shows more of the scene to the sides.",
+      "choices": [ { "label": "Off", "values": { "aspect": "4:3" } }, { "label": "On", "values": { "aspect": "16:9" } } ] },
+    { "id": "movies", "label": "Movies", "in": "ini", "file": "dmc1_settings.ini", "section": "settings", "group": "Picture",
+      "help": "SeedVR2 needs the movies built first from the game's own launcher.",
+      "choices": [ { "label": "Original", "values": { "upscaled_movies": "0" } }, { "label": "SeedVR2", "values": { "upscaled_movies": "1" } } ] },
+    { "id": "health", "label": "Infinite health", "in": "ini", "file": "dmc1_settings.ini", "section": "settings", "group": "Cheats", "advanced": true,
+      "choices": [ { "label": "Off", "values": { "infinite_health": "0" } }, { "label": "On", "values": { "infinite_health": "1" } } ] }
+  ],
+  "system": { "windows": { "version": "10" } }
+}

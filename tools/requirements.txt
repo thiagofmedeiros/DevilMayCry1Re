@@ -1,0 +1,11 @@
+# For the Python tools in this folder: pip install -r requirements.txt
+# (SeedVR2 for the movies has its own, in ai/seedvr2: ai/setup_seedvr2.ps1 installs it.)
+--extra-index-url https://download.pytorch.org/whl/cu132
+torch>=2.16
+numpy>=2.5
+scipy>=1.18
+safetensors>=0.8
+pillow>=12
+spandrel
+certifi
+pycdlib
