@@ -1,6 +1,7 @@
 // Minimal ISO9660 reader: enough for PS2 DVD images (2048-byte sectors, no Joliet needed).
 #include "Launcher.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -72,6 +73,24 @@ bool extractIso(const std::wstring& iso, const std::wstring& dir, std::wstring& 
         return true;
     };
     return walk(le32(root + 2), le32(root + 10), fs::path(dir), 0);
+}
+
+bool unpackDisc(const std::wstring& iso, std::wstring& error) {
+    const fs::path game = fs::path(exeDirW()) / L"game";
+    std::error_code ec;
+    if (fs::exists(game / L"SLUS_202.16", ec) && fs::exists(game / L"DATA" / L"MOVIE", ec)) return true;
+    try {
+        const std::vector<IsoFile> files = listIsoFiles(iso);
+        if (!files.empty() && std::none_of(files.begin(), files.end(), [](const IsoFile& f) { return f.path == "SLUS_202.16"; })) {
+            error = L"This is not Devil May Cry (USA) SLUS-20216: SLUS_202.16 is missing from the disc.";
+            return false;
+        }
+        return extractIso(iso, game.wstring(), error);
+    } catch (const std::exception& e) {
+        const std::string what = e.what();
+        error.assign(what.begin(), what.end());
+        return false;
+    }
 }
 
 std::vector<IsoFile> listIsoFiles(const std::wstring& iso) {

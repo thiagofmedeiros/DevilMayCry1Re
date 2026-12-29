@@ -1,9 +1,13 @@
 """Runs a program without ever letting it use up the memory of the PC, so that the other programs keep running.
 
 Windows closes programs when its memory limit (memory + page file) is reached, and video memory counts towards it.
-Two safeguards: a job limit, so the program's own requests fail first, and a watch on what the whole PC has left."""
+Two safeguards: a job limit, so the program's own requests fail first, and a watch on what the whole PC has left.
+
+  python memory_guard.py <GB it needs> <program> [arguments]     ends with 98: too little memory to start; 99: stopped
+"""
 import ctypes as C
 import subprocess
+import sys
 import time
 from ctypes import wintypes as W
 
@@ -78,3 +82,12 @@ def run(cmd, need=4, **values):
         return p.returncode
     finally:
         _k.CloseHandle(job)
+
+
+if __name__ == "__main__":
+    needed = float(sys.argv[1])
+    missing = needed + KEEP - free_gb()
+    if missing > 0:
+        print(f"Waiting up to 90 seconds for {missing:.1f} GB more free memory: please close other programs.", flush=True)
+    code = run(sys.argv[2:], need=needed)
+    sys.exit(98 if code is None else code)

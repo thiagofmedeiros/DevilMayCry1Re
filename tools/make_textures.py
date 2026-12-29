@@ -5,9 +5,10 @@ The game takes them from its "textures" folder. What is not there it makes itsel
 the original in "textures/wanted", so running this again after playing makes those too.
 
   pip install torch spandrel safetensors scipy
-  python tools/make_textures.py [game folder] [textures folder]
+  python tools/make_textures.py [game folder] [textures folder] [network]
 
 The network: 4xNomos8kHAT-L_otf.safetensors (github.com/Phhofm/models), in tools/models.
+The launcher runs this too, with a Python of its own: ai/build_textures.ps1.
 """
 import ctypes
 import os
@@ -22,6 +23,7 @@ import torch
 import torch.nn.functional as F
 from spandrel import ModelLoader
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # a portable Python does not look here by itself
 import digits
 import game_textures
 import paintings
@@ -181,9 +183,23 @@ def make(model, originals, repeat, menu):
     return (out * 255).round().to(torch.uint8).cpu().numpy()
 
 
+def make_any(model, originals, repeat, menu):
+    """make(), in smaller groups when the card's memory is not enough. None for a picture that does not fit even alone."""
+    try:
+        return list(make(model, originals, repeat, menu))
+    except torch.OutOfMemoryError:
+        pass
+    torch.cuda.empty_cache()
+    if len(originals) == 1:
+        return [None]
+    half = len(originals) // 2
+    return make_any(model, originals[:half], repeat, menu) + make_any(model, originals[half:], repeat, menu)
+
+
 def main():
     game = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build/Release/game"
     folder = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "build/Release/textures"
+    networks = [Path(sys.argv[3])] if len(sys.argv) > 3 else sorted((ROOT / "tools/models").glob("*HAT-L*.safetensors"))
     folder.mkdir(parents=True, exist_ok=True)
     have, seen, todo = {p.name for p in folder.glob("*.htx")}, set(), {}
     menus, large, numbers = [], [], []
@@ -212,14 +228,19 @@ def main():
     count = sum(map(len, todo.values()))
     print(f"{len(seen)} textures, {count} to make", flush=True)
     if count:
-        model = ModelLoader().load_from_file(next((ROOT / "tools/models").glob("*HAT-L*.safetensors"))).cuda().eval()
-        done, start = 0, time.time()
+        model = ModelLoader().load_from_file(networks[0]).cuda().eval()
+        torch.cuda.set_per_process_memory_fraction(0.92)  # beyond the card's own memory it would become very slow
+        done, skipped, start = 0, 0, time.time()
         with ThreadPoolExecutor(6) as pool:
             for (shape, repeat, menu), items in sorted(todo.items()):
                 together = max(1, min(8, 128 * 128 * 8 // (shape[0] * shape[1])))
                 for i in range(0, len(items), together):
                     part = items[i:i + together]
-                    results = make(model, [p for _, p in part], repeat, menu)
+                    results = make_any(model, [p for _, p in part], repeat, menu)
+                    done += len(part)
+                    skipped += sum(r is None for r in results)
+                    part = [p for p, r in zip(part, results) if r is not None]
+                    results = [r for r in results if r is not None]
                     if menu and max(shape) <= 256:
                         icons = sum(paintings.paint(original, sharp, large) for (_, original), sharp in zip(part, results))
                         if icons:
@@ -227,13 +248,16 @@ def main():
                     files = [pool.submit(save, folder / file, original, sharp) for (file, original), sharp in zip(part, results)]
                     for f in files:
                         f.result()
-                    done += len(part)
                     if i // together % 16 == 0:
                         print(f"{done}/{count}  {shape[1]}x{shape[0]}  {time.time() - start:.0f} s", flush=True)
-        print(f"done in {time.time() - start:.0f} s")
+        print(f"done in {time.time() - start:.0f} s, {torch.cuda.max_memory_reserved() / 2**30:.1f} GB of the card's memory")
+        if skipped:
+            print(f"{skipped} were too large for this graphics card; the game makes them while you play")
     for file, sheet in numbers:
         if digits.places(file, sheet):
             sheet = np.ascontiguousarray(sheet.astype(np.uint32))
+            if not (folder / name(sheet)).exists():
+                continue
             for original, sharp in digits.cut(file, sheet, load(folder / name(sheet), *sheet.shape)):
                 save(folder / name(original), np.ascontiguousarray(original), np.ascontiguousarray(sharp))
     for path in (folder / "wanted").glob("*.htx"):

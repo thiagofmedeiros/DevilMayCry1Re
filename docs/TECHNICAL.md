@@ -21,14 +21,19 @@ Run `build/Release/dmc1_recomp.exe` with no arguments: the launcher opens (pick 
 | Smooth edges | Internal scale × 1.5 (4K: 8x → 12x), FXAA at that size, then an exact area average down to the display (`present.fx`). A PS2 field has 224 lines, so 8x alone has fewer lines than a 4K display. No FXAA during movies; off at the original resolution |
 | Sharpen the picture | Contrast-adaptive sharpening after that average (`present.fx`), not on movies. `shaders/present.fs` does the same for the OpenGL path |
 | SeedVR2 movies | `tools/upscale_videos.py` (SeedVR2 on CUDA, then H.264 x264 slow/CRF 18 as in FearEffectRe) → `mods/movies/*.mp4`; decoded with Direct3D 11 by `game/dmc1_movie_player.cpp`; each picture takes the place of the disc's picture with the same number (`game/dmc1_movies.cpp`, `third_party/pcsx2/host/gs_movie.cpp`) |
-| Sharper textures | made ahead by `tools/make_textures.py` → `textures/`; shown by `third_party/pcsx2/host/gs_hd_textures.cpp`, which makes missing ones while playing |
+| Sharper textures | made ahead by `tools/make_textures.py` (launcher: *Build sharper textures…*) → `textures/`; shown by `third_party/pcsx2/host/gs_hd_textures.cpp`, which makes missing ones while playing |
 | Repainted HD Collection textures | made ahead by `tools/hd_textures.py` → `textures_hd/`, looked up before `textures/` (see below) |
 | Infinite health | wraps `Life_down_set` (0x1B6F10) and restores player life (`+0x10A6`) |
 | Fog | `ThinFog` in `third_party/pcsx2/host/gs_dmc1.cpp`: how much of the fog value of every vertex stays (100, 50 or 0 %). The HD Collection has none in Dante's office and about half at the castle gate and on characters in the last fight |
 | Experience (red orbs) ×1–×10 | `dmc1_orb_multiplier.cpp`: multiplies every gain of the orb counter (0x754624) and the mission bonus; ranks still use the orbs really collected |
 
 ## Making the textures
-Needs an NVIDIA graphics card. In `tools`: `pip install -r requirements.txt`, and the network
+*Build sharper textures…* in the launcher does the first of the two steps below by itself: `ai/build_textures.ps1` puts a portable Python,
+PyTorch and the network in `ai/textures` next to the program, then runs `tools/make_textures.py` under the memory limit of
+`tools/memory_guard.py`. Groups that do not fit in the card's memory are split; a texture that does not fit even alone is left to
+the game.
+
+By hand it needs an NVIDIA graphics card too. In `tools`: `pip install -r requirements.txt`, and the network
 [4xNomos8kHAT-L_otf](https://github.com/Phhofm/models) in `tools/models`.
 ```
 python tools/make_textures.py     # every texture, from the disc

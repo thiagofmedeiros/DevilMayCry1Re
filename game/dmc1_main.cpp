@@ -84,14 +84,9 @@ int main(int argc, char *argv[])
         {
             std::wstring error;
             std::printf("Unpacking the disc into %s (first start only)...\n", gameDir.string().c_str());
-            if (!app::extractIso(settings.discPath, gameDir.wstring(), error))
+            if (!app::unpackDisc(settings.discPath, error))
             {
                 fail(L"The disc could not be unpacked:\n" + error);
-                return 1;
-            }
-            if (!fs::exists(elf, ec))
-            {
-                fail(L"This is not Devil May Cry (USA) SLUS-20216: SLUS_202.16 is missing from the disc.");
                 return 1;
             }
         }

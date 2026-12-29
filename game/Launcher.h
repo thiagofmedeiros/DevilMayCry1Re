@@ -50,6 +50,9 @@ bool runLauncher(LaunchSettings& settings);
 // ISO9660 extraction of the disc image into dir (skips files already present with the right size).
 bool extractIso(const std::wstring& iso, const std::wstring& dir, std::wstring& error);
 
+// Unpacks the disc into game/ next to the program, unless that was done before. Refuses other discs.
+bool unpackDisc(const std::wstring& iso, std::wstring& error);
+
 // Every file on an ISO9660 image: path ("DATA/MOVIE/S0101_3.PSS"), first sector, size in bytes.
 struct IsoFile { std::string path; uint32_t lba; uint32_t size; };
 std::vector<IsoFile> listIsoFiles(const std::wstring& iso);

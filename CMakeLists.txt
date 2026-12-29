@@ -95,5 +95,8 @@ add_custom_command(TARGET dmc1_recomp POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/shaders" "$<TARGET_FILE_DIR:dmc1_recomp>/shaders"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/ai" "$<TARGET_FILE_DIR:dmc1_recomp>/ai"
     COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/tools/upscale_videos.py" "$<TARGET_FILE_DIR:dmc1_recomp>/tools/upscale_videos.py"
-    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/tools/seedvr2_run.py" "${CMAKE_CURRENT_SOURCE_DIR}/tools/memory_guard.py" "$<TARGET_FILE_DIR:dmc1_recomp>/tools"
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/tools/seedvr2_run.py" "${CMAKE_CURRENT_SOURCE_DIR}/tools/memory_guard.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_textures.py" "${CMAKE_CURRENT_SOURCE_DIR}/tools/game_textures.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/paintings.py" "${CMAKE_CURRENT_SOURCE_DIR}/tools/digits.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pcsx2/pcsx2/GS/GSTables.cpp" "$<TARGET_FILE_DIR:dmc1_recomp>/tools"
     VERBATIM)

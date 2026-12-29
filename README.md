@@ -123,12 +123,41 @@ There is no ready-made download: you build the program yourself. See the [techni
 | **Widescreen (16:9)** | Shows more at the sides. Off = the original 4:3 |
 | **Smooth edges (anti-aliasing)** | Takes the steps off slanted lines. On at first; turn it off if your graphics card cannot keep 60 frames per second |
 | **Sharpen the picture** | Makes the final picture a little crisper |
-| **Sharper textures and health bar** | 4× textures. Off = the PS2 textures |
+| **Sharper textures and health bar** | 4× textures. Off = the PS2 textures. For the best ones, press *Build sharper textures…* first: [see below](#the-best-textures-build-them-once) |
+| **Build sharper textures…** | Makes all the 4× textures ahead of time with a large AI model. Needs an NVIDIA graphics card |
 | **Use repainted HD Collection textures** | Uses the textures Capcom repainted, such as Dante's face, hair, coat and weapons, in the PS2's colors. Needs *Sharper textures*. You make them once from your own HD Collection (Steam): see the [technical notes](docs/TECHNICAL.md#making-the-textures) |
 | **Fog** | *Original*: the PS2's haze. *Less*: half of it, so enemies are easier to see in dark rooms such as the last fight. *None*: the deepest blacks |
 | **Movies** | The original movies, or AI-enlarged 4K ones that you build yourself |
 | **Infinite health** | Enemies no longer hurt Dante |
 | **Experience (red orbs)** | ×1 to ×10 orbs. Mission ranks still count the orbs you really collected |
+
+### The best textures: build them once
+
+With *Sharper textures* on, the game gets its 4× textures in two ways:
+
+| | While you play | Built ahead of time |
+|---|---|---|
+| **Made by** | A small AI model, on any graphics card that runs the game | A large AI model, on an NVIDIA graphics card |
+| **Quality** | Good | Best: this is what the pictures on this page show |
+| **What you do** | Nothing | Press **Build sharper textures…** once |
+
+To build them:
+
+1. Choose your disc image in the launcher.
+2. Press **Build sharper textures…** and confirm. If the disc was not unpacked yet, that is done first.
+3. A window opens and shows the progress. The first time, it downloads what it needs (about 2.5 GB).
+4. When it says the textures are ready, tick **Sharper textures and health bar** and press **Play**.
+
+**Good to know**
+- **Time:** about 40 minutes on an RTX 3090 (24 GB). Slower cards take longer and have not been tested.
+- **Memory:** close the game and other large programs first. About 12 GB must be free; if not, it stops instead of slowing down your PC.
+- **Disk space:** about 4 GB for the textures, and about 4 GB for the tools.
+- **You can stop at any time** by closing the window. Press the button again to continue; finished textures are kept.
+- **Nothing is installed on your system.** The tools go into the `ai\textures` folder next to the program. You can delete that folder
+  when the textures are done.
+- **A few effects are only found while playing**, so the game makes those itself. Press the button again after playing, and they
+  are built with the large model too.
+- **Do not share the `textures` folder:** it is made from Capcom's artwork.
 
 **Want it exactly like 2001?** Choose the original resolution and fog, turn off everything else under *Picture*, and leave the cheats off.
 

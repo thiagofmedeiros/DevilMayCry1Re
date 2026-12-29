@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <thread>
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "comdlg32.lib")
@@ -116,7 +117,7 @@ void saveSettings(const LaunchSettings& s) {
 namespace {
 
 enum : int { kIdPath = 101, kIdBrowse, kIdResolution, kIdFullscreen, kIdPlay, kIdQuit, kIdDisplay, kIdVideo,
-             kIdWidescreen, kIdSharpen, kIdHealth, kIdOrbs, kIdFog, kIdSmooth, kIdTextures, kIdHdTextures, kIdBuildMovies, kIdOpenMovies };
+             kIdWidescreen, kIdSharpen, kIdHealth, kIdOrbs, kIdFog, kIdSmooth, kIdTextures, kIdHdTextures, kIdBuildMovies, kIdOpenMovies, kIdBuildTextures };
 
 struct State {
     HWND path = nullptr, combo = nullptr, full = nullptr, display = nullptr, video = nullptr;
@@ -245,6 +246,63 @@ bool offerSeedvr2Install(HWND hwnd) {
                         dir.wstring());
 }
 
+// Unpacks the disc if that was not done yet, while the window stays alive.
+bool discReady(HWND hwnd, HWND button, const std::wstring& iso) {
+    std::wstring error;
+    bool good = false;
+    std::thread work([&] { good = unpackDisc(iso, error); });
+    const std::wstring label = windowText(button);
+    SetWindowTextW(button, L"Unpacking the disc\x2026");
+    EnableWindow(hwnd, FALSE);
+    HANDLE handle = work.native_handle();
+    while (MsgWaitForMultipleObjects(1, &handle, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    work.join();
+    EnableWindow(hwnd, TRUE);
+    SetForegroundWindow(hwnd);
+    SetWindowTextW(button, label.c_str());
+    if (!good) MessageBoxW(hwnd, (L"The disc could not be unpacked:\n" + error).c_str(), L"DevilMayCry1Re", MB_OK | MB_ICONWARNING);
+    return good;
+}
+
+// ai/build_textures.ps1 installs what it needs the first time, then makes every texture that is not there yet.
+void buildTextures(HWND hwnd, HWND button, const std::wstring& iso) {
+    const wchar_t* title = L"Build sharper textures";
+    const fs::path dir = exeDirW(), script = dir / L"ai" / L"build_textures.ps1";
+    std::error_code ec;
+    if (!fs::exists(script, ec) || !fs::exists(dir / L"tools" / L"make_textures.py", ec)) {
+        MessageBoxW(hwnd, L"The texture builder (ai\\build_textures.ps1 and the tools folder) is missing.", title, MB_OK | MB_ICONWARNING);
+        return;
+    }
+    const bool unpacked = fs::exists(dir / L"game" / L"SLUS_202.16", ec) && fs::exists(dir / L"game" / L"DATA" / L"MOVIE", ec);
+    if (!unpacked && !fs::is_regular_file(iso, ec)) {
+        MessageBoxW(hwnd, L"Choose the Devil May Cry (USA) disc image first.", title, MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    std::wstring text = L"This redraws every texture of the game at 4 times its resolution with a large AI model, into the textures "
+                        L"folder. They look better than those the game makes while you play.\n\n"
+                        L"- It needs an NVIDIA graphics card. It takes about 40 minutes on an RTX 3090; slower cards take longer.\n"
+                        L"- It needs about 12 GB of free memory: close the game and other large programs first.\n"
+                        L"- The textures take about 4 GB on disk.\n";
+    if (!fs::exists(dir / L"ai" / L"textures" / L"ready.txt", ec))
+        text += L"- The first time, about 2.5 GB is downloaded: a portable Python, PyTorch and the AI model. They go into the "
+                L"ai\\textures folder (about 4 GB). Nothing is installed on the system, and you can delete that folder afterwards.\n";
+    if (!unpacked) text += L"- Your disc image is unpacked first (about 2.5 GB).\n";
+    text += L"\nIt runs in its own window. Close that window to stop; the next time it continues where it stopped.\n\nStart now?";
+    if (MessageBoxW(hwnd, text.c_str(), title, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK) return;
+    if (!discReady(hwnd, button, iso)) return;
+    if (!startConsole(L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"" + script.wstring() + L"\" -Dir \"" +
+                          (dir / L"ai" / L"textures").wstring() + L"\" -Game \"" + (dir / L"game").wstring() + L"\" -Textures \"" +
+                          (dir / L"textures").wstring() + L"\"",
+                      dir.wstring()))
+        MessageBoxW(hwnd, L"Could not start the texture builder.", title, MB_OK | MB_ICONWARNING);
+}
+
 int movieCount() {
     std::error_code ec;
     int n = 0;
@@ -337,6 +395,9 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         MessageBoxW(hwnd, L"Could not start the movie builder.", L"Build SeedVR2 movies", MB_OK | MB_ICONWARNING);
                     return 0;
                 }
+                case kIdBuildTextures:
+                    buildTextures(hwnd, reinterpret_cast<HWND>(lp), windowText(st->path));
+                    return 0;
                 case kIdOpenMovies: {
                     const fs::path p = fs::path(exeDirW()) / L"mods" / L"movies";
                     std::error_code ec;
@@ -389,7 +450,7 @@ bool runLauncher(LaunchSettings& settings) {
     RegisterClassW(&wc);
 
     const int L = 24, colW = 272, R = L + colW + 28, top = kHeaderH + 16;
-    const int leftBottom = top + 56 + 8 + 26 + 34 + (multiDisplay ? 32 : 0) + 34 + 22 + 8;
+    const int leftBottom = top + 56 + 8 + 26 + 34 + (multiDisplay ? 32 : 0) + 34 + 34 + 26 + 32 + 8;
     const int rightBottom = top + 56 + 8 + 26 + 34 + 26 + 26 + 26 + 26 + 26 + 30 + 34 + 26 + 30 + 26 + 8;
     const int bodyBottom = std::max(leftBottom, rightBottom) + 16;
     const int clientH = bodyBottom + kFooterH;
@@ -461,6 +522,12 @@ bool runLauncher(LaunchSettings& settings) {
     y += 34;
     st.full = make(L"BUTTON", L"Fullscreen", WS_TABSTOP | BS_AUTOCHECKBOX, L, y, colW, 22, kIdFullscreen);
     check(st.full, settings.fullscreen);
+    y += 34;
+    section(L"SHARPER TEXTURES", L, y);
+    y += 26;
+    HWND buildTex = make(L"BUTTON", L"Build sharper textures\x2026", WS_TABSTOP, L, y, 170, 32, kIdBuildTextures);
+    tip(buildTex, L"Makes every texture ahead of time with a large AI model, better than while you play. Needs an NVIDIA graphics "
+                  L"card; it can be stopped and resumed.");
 
     // right column: picture, cheats
     y = top + 56 + 8;
@@ -489,8 +556,8 @@ bool runLauncher(LaunchSettings& settings) {
     y += 26;
     st.textures = make(L"BUTTON", L"Sharper textures and health bar", WS_TABSTOP | BS_AUTOCHECKBOX, R, y, colW, 22, kIdTextures);
     check(st.textures, settings.sharpTextures);
-    tip(st.textures, L"Redraws every texture at 4 times its resolution on the graphics card while you play.\n"
-                     L"Off: the textures of the PS2 game.");
+    tip(st.textures, L"Shows every texture at 4 times its resolution: those made with \"Build sharper textures\x2026\", and the "
+                     L"rest redrawn by the graphics card while you play.\nOff: the textures of the PS2 game.");
     y += 26;
     st.hdTextures = make(L"BUTTON", L"Use repainted HD Collection textures", WS_TABSTOP | BS_AUTOCHECKBOX, R, y, colW, 22, kIdHdTextures);
     check(st.hdTextures, settings.hdTextures);

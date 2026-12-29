@@ -16,7 +16,10 @@ CT32, CT16, T8, T4 = 0x00, 0x02, 0x13, 0x14
 
 @lru_cache(None)
 def tables():
-    text = re.sub(r"//.*", "", (ROOT / "third_party/pcsx2/pcsx2/GS/GSTables.cpp").read_text())
+    source = Path(__file__).with_name("GSTables.cpp")  # next to a built program
+    if not source.exists():
+        source = ROOT / "third_party/pcsx2/pcsx2/GS/GSTables.cpp"
+    text = re.sub(r"//.*", "", source.read_text())
     def table(name, height, width):
         body = re.search(name + r"\[\d+\](?:\[\d+\])?\s*=\s*\{(.*?)\};", text, re.S).group(1)
         return np.array(re.findall(r"\d+", body), np.int64).reshape(height, width)
