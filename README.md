@@ -123,7 +123,8 @@ There is no ready-made download: you build the program yourself. See the [techni
 | **Widescreen (16:9)** | Shows more at the sides. Off = the original 4:3 |
 | **Smooth edges (anti-aliasing)** | Takes the steps off slanted lines. On at first; turn it off if your graphics card cannot keep 60 frames per second |
 | **Sharpen the picture** | Makes the final picture a little crisper |
-| **Sharper textures and health bar** | 4× textures. Off = the PS2 textures. For the best ones, press *Build sharper textures…* first: [see below](#the-best-textures-build-them-once) |
+| **Sharper textures and health bar** | 4× textures. Off = the PS2 textures. For the best ones, press *Download best textures…* or *Build sharper textures…* first: [see below](#the-best-textures-build-them-once) |
+| **Download best textures…** | Downloads all the 4× textures already made, with the repainted ones included (3.7 GB). Works with any graphics card |
 | **Build sharper textures…** | Makes all the 4× textures ahead of time with a large AI model. Needs an NVIDIA graphics card |
 | **Use repainted HD Collection textures** | Uses the textures Capcom repainted, such as Dante's face, hair, coat and weapons, in the PS2's colors. Needs *Sharper textures*. You make them once from your own HD Collection (Steam): see the [technical notes](docs/TECHNICAL.md#making-the-textures) |
 | **Fog** | *Original*: the PS2's haze. *Less*: half of it, so enemies are easier to see in dark rooms such as the last fight. *None*: the deepest blacks |
@@ -132,6 +133,10 @@ There is no ready-made download: you build the program yourself. See the [techni
 | **Experience (red orbs)** | ×1 to ×10 orbs. Mission ranks still count the orbs you really collected |
 
 ### The best textures: build them once
+
+**The quick way:** press **Download best textures…** in the launcher. It gets them already made (3.7 GB, and about 7.5 GB of free disk
+space while it unpacks), checks them and puts them in the `textures` folder. You can stop it and continue later. They include the
+repainted HD Collection textures, so you can leave that option off. The rest of this section is about making them yourself.
 
 With *Sharper textures* on, the game gets its 4× textures in two ways:
 

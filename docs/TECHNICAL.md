@@ -33,6 +33,9 @@ PyTorch and the network in `ai/textures` next to the program, then runs `tools/m
 `tools/memory_guard.py`. Groups that do not fit in the card's memory are split; a texture that does not fit even alone is left to
 the game.
 
+*Download best textures…* runs `ai/download_textures.ps1` instead: one zip from Google Drive with `textures/*.htx`, where the repainted
+textures take the place of the PS2's of the same name. For a new pack, change the id, size and SHA-256 at the top of that script.
+
 By hand it needs an NVIDIA graphics card too. In `tools`: `pip install -r requirements.txt`, and the network
 [4xNomos8kHAT-L_otf](https://github.com/Phhofm/models) in `tools/models`.
 ```

@@ -117,7 +117,7 @@ void saveSettings(const LaunchSettings& s) {
 namespace {
 
 enum : int { kIdPath = 101, kIdBrowse, kIdResolution, kIdFullscreen, kIdPlay, kIdQuit, kIdDisplay, kIdVideo,
-             kIdWidescreen, kIdSharpen, kIdHealth, kIdOrbs, kIdFog, kIdSmooth, kIdTextures, kIdHdTextures, kIdBuildMovies, kIdOpenMovies, kIdBuildTextures };
+             kIdWidescreen, kIdSharpen, kIdHealth, kIdOrbs, kIdFog, kIdSmooth, kIdTextures, kIdHdTextures, kIdBuildMovies, kIdOpenMovies, kIdBuildTextures, kIdGetTextures };
 
 struct State {
     HWND path = nullptr, combo = nullptr, full = nullptr, display = nullptr, video = nullptr;
@@ -303,6 +303,30 @@ void buildTextures(HWND hwnd, HWND button, const std::wstring& iso) {
         MessageBoxW(hwnd, L"Could not start the texture builder.", title, MB_OK | MB_ICONWARNING);
 }
 
+// ai/download_textures.ps1 fetches the textures already made, for those who cannot or do not want to build them.
+void downloadTextures(HWND hwnd) {
+    const wchar_t* title = L"Download best textures";
+    const fs::path dir = exeDirW(), script = dir / L"ai" / L"download_textures.ps1";
+    std::error_code ec;
+    if (!fs::exists(script, ec)) {
+        MessageBoxW(hwnd, L"The texture downloader (ai\\download_textures.ps1) is missing.", title, MB_OK | MB_ICONWARNING);
+        return;
+    }
+    if (MessageBoxW(hwnd,
+                    L"This downloads every texture of the game at 4 times its resolution, already made with the large AI model, from "
+                    L"Google Drive into the textures folder. The repainted HD Collection textures are included.\n\n"
+                    L"- The download is 3.7 GB. Any graphics card will do.\n"
+                    L"- It needs about 7.5 GB of free disk space, and half of that once it is done.\n"
+                    L"- Textures you built yourself are replaced by the downloaded ones.\n\n"
+                    L"It runs in its own window. Close that window to stop; the next time it continues where it stopped.\n\nStart now?",
+                    title, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
+        return;
+    if (!startConsole(L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"" + script.wstring() + L"\" -Textures \"" +
+                          (dir / L"textures").wstring() + L"\"",
+                      dir.wstring()))
+        MessageBoxW(hwnd, L"Could not start the texture downloader.", title, MB_OK | MB_ICONWARNING);
+}
+
 int movieCount() {
     std::error_code ec;
     int n = 0;
@@ -338,7 +362,8 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     if (SendMessageW(st->hdTextures, BM_GETCHECK, 0, 0) == BST_CHECKED && !haveHdTextures()) {
                         SendMessageW(st->hdTextures, BM_SETCHECK, BST_UNCHECKED, 0);
                         MessageBoxW(hwnd, L"These textures are made from your own copy of the Devil May Cry HD Collection (Steam).\n\n"
-                                          L"They have not been made yet. docs\\TECHNICAL.md explains how: tools\\hd_textures.py.",
+                                          L"They have not been made yet. docs\\TECHNICAL.md explains how: tools\\hd_textures.py.\n\n"
+                                          L"\"Download best textures\x2026\" already includes them, without this option.",
                                     L"HD Collection textures", MB_OK | MB_ICONINFORMATION);
                     }
                     return 0;
@@ -398,6 +423,7 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case kIdBuildTextures:
                     buildTextures(hwnd, reinterpret_cast<HWND>(lp), windowText(st->path));
                     return 0;
+                case kIdGetTextures: downloadTextures(hwnd); return 0;
                 case kIdOpenMovies: {
                     const fs::path p = fs::path(exeDirW()) / L"mods" / L"movies";
                     std::error_code ec;
@@ -450,7 +476,7 @@ bool runLauncher(LaunchSettings& settings) {
     RegisterClassW(&wc);
 
     const int L = 24, colW = 272, R = L + colW + 28, top = kHeaderH + 16;
-    const int leftBottom = top + 56 + 8 + 26 + 34 + (multiDisplay ? 32 : 0) + 34 + 34 + 26 + 32 + 8;
+    const int leftBottom = top + 56 + 8 + 26 + 34 + (multiDisplay ? 32 : 0) + 34 + 34 + 26 + 40 + 32 + 8;
     const int rightBottom = top + 56 + 8 + 26 + 34 + 26 + 26 + 26 + 26 + 26 + 30 + 34 + 26 + 30 + 26 + 8;
     const int bodyBottom = std::max(leftBottom, rightBottom) + 16;
     const int clientH = bodyBottom + kFooterH;
@@ -525,6 +551,10 @@ bool runLauncher(LaunchSettings& settings) {
     y += 34;
     section(L"SHARPER TEXTURES", L, y);
     y += 26;
+    HWND getTex = make(L"BUTTON", L"Download best textures\x2026", WS_TABSTOP, L, y, 170, 32, kIdGetTextures);
+    tip(getTex, L"Downloads every texture already made with the large AI model, with the repainted HD Collection ones (3.7 GB). "
+                L"Works with any graphics card; it can be stopped and resumed.");
+    y += 40;
     HWND buildTex = make(L"BUTTON", L"Build sharper textures\x2026", WS_TABSTOP, L, y, 170, 32, kIdBuildTextures);
     tip(buildTex, L"Makes every texture ahead of time with a large AI model, better than while you play. Needs an NVIDIA graphics "
                   L"card; it can be stopped and resumed.");
@@ -556,7 +586,7 @@ bool runLauncher(LaunchSettings& settings) {
     y += 26;
     st.textures = make(L"BUTTON", L"Sharper textures and health bar", WS_TABSTOP | BS_AUTOCHECKBOX, R, y, colW, 22, kIdTextures);
     check(st.textures, settings.sharpTextures);
-    tip(st.textures, L"Shows every texture at 4 times its resolution: those made with \"Build sharper textures\x2026\", and the "
+    tip(st.textures, L"Shows every texture at 4 times its resolution: those you downloaded or built, and the "
                      L"rest redrawn by the graphics card while you play.\nOff: the textures of the PS2 game.");
     y += 26;
     st.hdTextures = make(L"BUTTON", L"Use repainted HD Collection textures", WS_TABSTOP | BS_AUTOCHECKBOX, R, y, colW, 22, kIdHdTextures);
