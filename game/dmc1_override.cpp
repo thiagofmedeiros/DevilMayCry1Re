@@ -5,7 +5,7 @@ extern std::atomic<uint64_t> g_ps2xGsFlips; // runtime: finished game frames (PS
 // Reads launcher settings (dmc1_settings.ini) and installs:
 //   * Infinite health  - wraps Life_down_set (0x001B6F10), restoring player life (+0x10A6)
 //   * 16:9 widescreen  - dmc1_widescreen.cpp
-//   * Upscaled movies  - redirects DATA/MOVIE/*.PSS to mods/movies/*.mp4 when present
+//   * Upscaled movies  - redirects DATA/MOVIE/*.PSS to those in mods/movies when present
 #include "game_overrides.h"
 #include "ps2_runtime.h"
 #include "ps2_syscalls.h"

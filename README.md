@@ -128,7 +128,8 @@ There is no ready-made download: you build the program yourself. See the [techni
 | **Build sharper textures…** | Makes all the 4× textures ahead of time with a large AI model. Needs an NVIDIA graphics card |
 | **Use repainted HD Collection textures** | Uses the textures Capcom repainted, such as Dante's face, hair, coat and weapons, in the PS2's colors. Needs *Sharper textures*. You make them once from your own HD Collection (Steam): see the [technical notes](docs/TECHNICAL.md#making-the-textures) |
 | **Fog** | *Original*: the PS2's haze. *Less*: half of it, so enemies are easier to see in dark rooms such as the last fight. *None*: the deepest blacks |
-| **Movies** | The original movies, or AI-enlarged 4K ones that you build yourself |
+| **Movies** | The original movies, or AI-enlarged 4K ones: press *Download 4K movies…* first |
+| **Download 4K movies…** | Downloads the 4K movies already made (2.5 GB). You can stop it and continue later |
 | **Infinite health** | Enemies no longer hurt Dante |
 | **Experience (red orbs)** | ×1 to ×10 orbs. Mission ranks still count the orbs you really collected |
 
@@ -196,7 +197,8 @@ Any standard gamepad works. These are the game's default (Type A) controls:
 - **Only the US disc** (SLUS-20216 v1.10) is supported.
 - **Hardware:** tested at 4K and 60 fps on a Core i9-9900K with a GeForce RTX 3090. Slower PCs have not been measured;
   if yours struggles, lower the resolution first.
-- **4K movies are optional and slow to make:** about 30 hours on an RTX 3090. The original movies always work.
+- **4K movies are optional:** download them in the launcher, or make them yourself (about 15 hours on an RTX 3090).
+  With Dante's other costume, four scenes show the original movies.
 - **Your saves** are in the `game/mc0` folder next to the program. Copy it to back them up.
 
 ---

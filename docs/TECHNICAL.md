@@ -20,7 +20,7 @@ Run `build/Release/dmc1_recomp.exe` with no arguments: the launcher opens (pick 
 | Resolution up to 3840×2160 | `PS2Runtime::setOutputResolution`, fullscreen = borderless |
 | Smooth edges | Internal scale × 1.5 (4K: 8x → 12x), FXAA at that size, then an exact area average down to the display (`present.fx`). A PS2 field has 224 lines, so 8x alone has fewer lines than a 4K display. No FXAA during movies; off at the original resolution |
 | Sharpen the picture | Contrast-adaptive sharpening after that average (`present.fx`), not on movies. `shaders/present.fs` does the same for the OpenGL path |
-| SeedVR2 movies | `tools/upscale_videos.py` (SeedVR2 on CUDA, then H.264 x264 slow/CRF 18 as in FearEffectRe) → `mods/movies/*.mp4`; decoded with Direct3D 11 by `game/dmc1_movie_player.cpp`; each picture takes the place of the disc's picture with the same number (`game/dmc1_movies.cpp`, `third_party/pcsx2/host/gs_movie.cpp`) |
+| SeedVR2 movies | `tools/upscale_videos.py` (SeedVR2 on CUDA, then H.264 x264 slow/CRF 18 as in FearEffectRe) → `mods/movies/movies.pack`, all movies in one file (`game/movie_pack.h`; a single `<NAME>.mp4` next to it goes first, `--pack` and `--extract` move them in and out). 12 videos for the disc's 21 movies: five have the picture of another one, and the four with Dante's other costume are only made with `--costumes`; decoded with Direct3D 11 by `game/dmc1_movie_player.cpp`; each picture takes the place of the disc's picture with the same number (`game/dmc1_movies.cpp`, `third_party/pcsx2/host/gs_movie.cpp`) |
 | Sharper textures | made ahead by `tools/make_textures.py` (launcher: *Build sharper textures…*) → `textures/`; shown by `third_party/pcsx2/host/gs_hd_textures.cpp`, which makes missing ones while playing |
 | Repainted HD Collection textures | made ahead by `tools/hd_textures.py` → `textures_hd/`, looked up before `textures/` (see below) |
 | Infinite health | wraps `Life_down_set` (0x1B6F10) and restores player life (`+0x10A6`) |
@@ -45,6 +45,9 @@ python tools/hd_textures.py       # optional, afterwards: those Capcom repainted
 Most textures of the HD Collection are the PS2's, enlarged and sharpened automatically; the ones that were really repainted and
 look better are listed in `tools/hd_textures.txt`. They get the PS2's colours and transparency. Then tick
 *Use repainted HD Collection textures* in the launcher. The results contain Capcom's artwork: do not share them.
+
+*Download 4K movies…* runs `ai/download_movies.ps1`: `movies.pack` itself, from Google Drive. For a new pack, change the id, size and
+SHA-256 at the top of that script.
 
 ## Runtime changes made to PS2Recomp (third_party)
 - MSVC fixes (`__attribute__` → `__forceinline`) in GS backend.

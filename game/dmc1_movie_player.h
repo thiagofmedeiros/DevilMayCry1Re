@@ -1,11 +1,11 @@
 // Decodes an enlarged movie on the graphics card, a few pictures ahead of the game.
 #pragma once
 
-#include <filesystem>
+#include <string>
 
 namespace dmc1::movieplayer
 {
-    void start(const std::filesystem::path &file);
+    void start(const std::string &file); // a path (UTF-8), or any other address FFmpeg can open
     void stop();
     bool playing();
     bool ready(); // the first pictures are there, or never will be

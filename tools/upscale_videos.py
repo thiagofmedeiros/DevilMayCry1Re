@@ -5,8 +5,9 @@ SeedVR2 restores each movie at about its own size (it draws the lost detail ther
 
 Each movie is done in parts of --chunk frames, a lossless clip each. A part begins with the last frames of the one
 before, and the two are blended there, so nothing jumps where they meet. Finished parts are kept, so the job can be
-stopped and resumed. They are joined into mods/movies/<NAME>.mp4 (H.264, x264 slow, CRF 18), which the game decodes on
-the GPU and shows in place of the disc movie.
+stopped and resumed. They are joined into an .mp4 (H.264, x264 slow, CRF 18), which goes into mods/movies/movies.pack. The
+game decodes it on the GPU and shows it in place of the disc movie. A single mods/movies/<NAME>.mp4 goes before the one
+in the pack; --pack moves such files into it, --redo --only <NAME> makes a movie again, --extract writes one out.
 
     python upscale_videos.py --movies game/DATA/MOVIE --out mods/movies [--height 2160]
 
@@ -19,6 +20,7 @@ import os
 import pathlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -81,9 +83,11 @@ def upscale_chunk(clip, out_dir, size, py, repo, models, model):
             print("  Not enough free memory on the PC. Close some programs and start again; it continues here.", flush=True)
             return False
         text = log.read_text(encoding="utf-8", errors="replace")
-        print(f"  up to {card:.1f} GB on the card; the PC had {memory_guard.lowest:.1f} GB left at the worst moment", flush=True)
+        memory = f"lowest free on the PC {memory_guard.lowest:.1f} GB, limit on the card {card:.1f} GB"
         if code == 0 and "Error during processing" not in text and any(out_dir.rglob("*.png")):
+            print(f"  Part done. Memory OK: {memory}", flush=True)
             return True
+        print(f"  Part not done. Memory: {memory}", flush=True)
         if len(GROUPS) == 1 or not (code == 99 or "memory" in text.lower()):
             print(f"  SeedVR2 failed, see {log}", flush=True)
             return False
@@ -92,14 +96,22 @@ def upscale_chunk(clip, out_dir, size, py, repo, models, model):
     return False
 
 
+# Movies with the picture of another one: with text in it (the game writes the text itself) or with other sound. They are
+# not made; the game shows the other one (kSame in game/dmc1_movies.cpp).
+SAME = {"S0502U": "S0502", "S0502US": "S0502S", "S1402B2U": "S1402B_2", "S15_1B": "S15_1A", "S15_1BS": "S15_1AS"}
+
+# The same scenes with Dante's other costume: only made with --costumes or --only; else the disc's are shown.
+COSTUMES = {"S0502S", "S1101_2S", "S15_1AS", "S15_2S"}
+
 # PS2 movie name -> HD Collection (Steam) file stem, for names that differ beyond letter case.
-HD_ALIASES = {"DEMO1U": "demo1", "S0502U": "s0502", "S0502US": "S0502S", "S1402B2U": "s1402b2j"}
+# Never one that ends in "j": those have Japanese text in the picture.
+HD_ALIASES = {"DEMO1U": "demo1"}
 
 
 # Measured against the disc's movies: the HD Collection has the whole picture of every one of them, without the black
 # lines above and below, and 6.7 % too wide. Per kind: where the picture is in its 1280x720, and which of the disc's
 # 448 lines those are.
-HD_SHAPES = {"DEMO0": (1030, 125, 0, 448), "S1402B2U": (1030, 125, 0, 448), "S15_2": (1030, 125, 0, 448),
+HD_SHAPES = {"DEMO0": (1030, 125, 0, 448), "S15_2": (1030, 125, 0, 448),
              "S15_2S": (1030, 125, 0, 448), "TITLE": (1030, 125, 0, 448), "S01_1": (1168, 56, 26, 420)}
 HD_USUAL = 1250, 15, 40, 408
 
@@ -131,10 +143,100 @@ def find_hd(pss, hd_dir):
     return None
 
 
-def upscale_movie(pss, out, work, height, size, chunk, py, repo, models, model, hd_dir=None):
-    dst = out / (pss.stem + ".mp4")
-    if dst.exists():
-        print("done already:", dst.name); return True
+# movies.pack: per movie a head and then its .mp4, unchanged. game/movie_pack.h reads it.
+HEAD = struct.Struct("<8s16sQ")
+MARK = b"DMC1MOV1"
+BLOCK = 8 << 20
+
+
+def read_pack(pack):
+    """Returns {name: (start, size)} and where the last whole movie ends."""
+    movies, at = {}, 0
+    if pack.exists():
+        length = pack.stat().st_size
+        with open(pack, "rb") as f:
+            while length - at >= HEAD.size:
+                f.seek(at)
+                mark, name, size = HEAD.unpack(f.read(HEAD.size))
+                if mark != MARK or size > length - at - HEAD.size:
+                    break
+                movies[name.rstrip(b"\0").decode("ascii")] = at + HEAD.size, size
+                at += HEAD.size + size
+    return movies, at
+
+
+def add_to_pack(pack, name, file):
+    """Moves an .mp4 into the pack. The mark is written last, so one that was interrupted does not count."""
+    size, end = file.stat().st_size, read_pack(pack)[1]
+    with open(file, "rb") as src, open(pack, "r+b" if pack.exists() else "w+b") as f:
+        f.seek(end)
+        if f.read(len(MARK)).strip(b"\0"):  # only the unmarked rest of an interrupted one may be overwritten
+            sys.exit(f"{pack} is damaged at byte {end}: nothing was changed")
+        f.seek(end)
+        f.truncate()
+        f.write(HEAD.pack(b"", name.upper().encode("ascii"), size))
+        shutil.copyfileobj(src, f, BLOCK)
+        f.flush()
+        os.fsync(f.fileno())
+        src.seek(0)
+        f.seek(end + HEAD.size)
+        while block := src.read(BLOCK):
+            if f.read(len(block)) != block:
+                sys.exit(f"{pack} could not be written correctly; {file} is kept")
+        f.seek(end)
+        f.write(MARK)
+        f.flush()
+        os.fsync(f.fileno())
+    file.unlink()
+
+
+def tidy(pack):
+    """Writes the pack anew with one version of each video: the newest, and none of SAME whose other one is there."""
+    movies = read_pack(pack)[0]
+    keep = {n: at for n, at in movies.items() if SAME.get(n) not in movies}
+    if sum(HEAD.size + size for _, size in keep.values()) == pack.stat().st_size:
+        return
+    new = pack.with_suffix(".new")
+    with open(pack, "rb") as f, open(new, "wb") as out:
+        for name, (start, size) in keep.items():
+            out.write(HEAD.pack(MARK, name.encode("ascii"), size))
+            f.seek(start)
+            while size:
+                block = f.read(min(size, BLOCK))
+                out.write(block)
+                size -= len(block)
+        out.flush()
+        os.fsync(out.fileno())
+    with open(pack, "rb") as f, open(new, "rb") as out:
+        copied = read_pack(new)[0]
+        good = list(copied) == list(keep)
+        for name, (start, size) in keep.items() if good else ():
+            f.seek(start)
+            out.seek(copied[name][0])
+            while good and size:
+                block = f.read(min(size, BLOCK))
+                good = out.read(len(block)) == block
+                size -= len(block)
+    if not good:
+        sys.exit(f"{new} could not be written correctly; {pack} is unchanged")
+    os.replace(new, pack)
+    print("movies.pack has one version of each:", ", ".join(keep), flush=True)
+
+
+def extract(pack, name, file):
+    start, size = read_pack(pack)[0][name]
+    with open(pack, "rb") as f, open(file, "xb") as out:
+        f.seek(start)
+        while size:
+            block = f.read(min(size, BLOCK))
+            out.write(block)
+            size -= len(block)
+
+
+def upscale_movie(pss, out, work, height, size, chunk, py, repo, models, model, hd_dir=None, redo=False):
+    pack = out / "movies.pack"
+    if not redo and ((out / (pss.stem + ".mp4")).exists() or pss.stem.upper() in read_pack(pack)[0]):
+        print("done already:", pss.stem); return True
     hd = find_hd(pss, hd_dir)
     src = hd or pss
     # PS2: 512x448 with 8:7 pixels -> square-pixel 4:3 (600x448).
@@ -202,13 +304,16 @@ def upscale_movie(pss, out, work, height, size, chunk, py, repo, models, model, 
         if i:
             shutil.rmtree(mdir / f"{i - 1:04d}_end", ignore_errors=True)
         clip.unlink(missing_ok=True)
+    dst = mdir / "whole.mp4"
     lst = mdir / "segments.txt"
     lst.write_text("".join(f"file '{s.as_posix()}'\n" for s in segments))
     if run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy",
             "-movflags", "+faststart", dst]):
         return False
+    add_to_pack(pack, pss.stem, dst)
+    tidy(pack)
     shutil.rmtree(mdir, ignore_errors=True)
-    print("finished:", dst, flush=True)
+    print(f"finished: {pss.stem}, in {pack}", flush=True)
     return True
 
 
@@ -225,7 +330,33 @@ def main():
                     help="the HD Collection's data/dmc1/Video folder (720p, sharper); found through Steam by itself. "
                          "'none': the disc's movies")
     ap.add_argument("--only", nargs="*", help="movie names to do (default: all)")
+    ap.add_argument("--costumes", action="store_true", help="also the movies with Dante's other costume")
+    ap.add_argument("--redo", action="store_true", help="make the movies of --only again, although they are done")
+    ap.add_argument("--pack", action="store_true", help="only move the single .mp4 files of --out into movies.pack")
+    ap.add_argument("--tidy", action="store_true", help="only leave one version of each video in movies.pack")
+    ap.add_argument("--extract", metavar="NAME", help="only write this movie of movies.pack to --out as an .mp4")
     a = ap.parse_args()
+    if a.redo and not a.only:
+        ap.error("--redo needs --only")
+    if a.pack or a.tidy or a.extract:
+        folder = pathlib.Path(a.out).resolve()
+        pack = folder / "movies.pack"
+        if a.extract:
+            name = a.extract.upper()
+            if name not in read_pack(pack)[0]:
+                sys.exit(f"{name} is not in {pack}")
+            extract(pack, name, folder / f"{name}.mp4")
+        elif a.tidy:
+            tidy(pack)
+        else:
+            known = {m.stem.upper() for m in pathlib.Path(a.movies).glob("*.PSS")}
+            for file in sorted(folder.glob("*.mp4")):
+                if file.stem.upper() in known:
+                    add_to_pack(pack, file.stem, file)
+                    print("packed:", file.stem, flush=True)
+            if pack.exists():
+                tidy(pack)
+        return 0
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             sys.exit(f"{tool} not found on PATH")
@@ -239,8 +370,11 @@ def main():
     print("HD Collection movies:", hd_dir or "not used", flush=True)
     movies = sorted(pathlib.Path(a.movies).resolve().glob("*.PSS"))
     if a.only:
-        movies = [m for m in movies if m.stem.upper() in {o.upper() for o in a.only}]
-    failed = [m.name for m in movies if not upscale_movie(m, out, work, a.height, a.size, a.chunk, py, repo, models, model, hd_dir)]
+        movies = [m for m in movies if m.stem.upper() in {SAME.get(o.upper(), o.upper()) for o in a.only}]
+    elif not a.costumes:
+        movies = [m for m in movies if m.stem.upper() not in COSTUMES]
+    movies = [m for m in movies if m.stem.upper() not in SAME]
+    failed = [m.name for m in movies if not upscale_movie(m, out, work, a.height, a.size, a.chunk, py, repo, models, model, hd_dir, a.redo)]
     print("all movies done" if not failed else f"failed: {', '.join(failed)} (run again to resume)")
     return 1 if failed else 0
 

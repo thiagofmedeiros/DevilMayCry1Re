@@ -1,11 +1,12 @@
-// HD movies: while the game plays DATA/MOVIE/<name>.PSS and mods/movies/<name>.mp4 exists (from
-// tools/upscale_videos.py), the enlarged pictures take the place of the disc's. The game keeps decoding its own movie,
+// HD movies: while the game plays DATA/MOVIE/<name>.PSS and mods/movies has <name>.mp4 or has it in movies.pack (both
+// from tools/upscale_videos.py), the enlarged pictures take the place of the disc's. The game keeps decoding its own movie,
 // so the sound, the subtitles, the fades and skipping stay as they are; each of its pictures is exchanged for the one
 // with the same number.
 #include "ps2_runtime.h"
 #include "Stubs/CD.h"
 #include "Stubs/MovieBars.h"
 #include "dmc1_movie_player.h"
+#include "movie_pack.h"
 
 #include <atomic>
 #include <cctype>
@@ -51,6 +52,7 @@ namespace dmc1
     }
 
     bool movieStreaming() { return g_movieStreaming.load(); }
+    bool enlargedMovie() { return g_hdPlaying; }
     const std::string &currentMovieName() { return g_movieName; }
 
     static void onCdStream(uint32_t lbn, bool started)
@@ -104,11 +106,34 @@ namespace dmc1
     static std::chrono::steady_clock::time_point g_announced;
     static bool open(const std::string &name)
     {
-        const fs::path hd = fs::path("mods/movies") / (name + ".mp4");
-        std::error_code ec;
-        if (!g_hdEnabled || !fs::exists(hd, ec))
+        // Movies with the picture of another one, with text in it or with other sound: only that one is enlarged.
+        static constexpr const char *kSame[][2] = {{"S0502U", "S0502"},  {"S0502US", "S0502S"}, {"S1402B2U", "S1402B_2"},
+                                                   {"S15_1B", "S15_1A"}, {"S15_1BS", "S15_1AS"}};
+        if (!g_hdEnabled)
             return false;
-        movieplayer::start(hd);
+        std::string key = name;
+        for (char &ch : key)
+            ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        for (const auto &[movie, picture] : kSame)
+            if (key == movie)
+            {
+                key = picture;
+                break;
+            }
+        const std::string single = "mods/movies/" + key + ".mp4"; // goes before the one in the pack
+        std::error_code ec;
+        if (fs::exists(single, ec))
+        {
+            movieplayer::start(single);
+            return true;
+        }
+        static const std::string kPack = "mods/movies/movies.pack";
+        const auto movies = packedMovies(kPack);
+        const auto movie = movies.find(key);
+        if (movie == movies.end())
+            return false;
+        const auto [start, size] = movie->second; // FFmpeg reads a part of a file as if it were one
+        movieplayer::start("subfile,,start," + std::to_string(start) + ",end," + std::to_string(start + size) + ",,:" + kPack);
         return true;
     }
 

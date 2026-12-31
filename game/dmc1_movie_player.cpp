@@ -1,4 +1,4 @@
-// Decodes an enlarged movie (mods/movies/<name>.mp4, from tools/upscale_videos.py) on the graphics card: FFmpeg with
+// Decodes an enlarged movie (from tools/upscale_videos.py) on the graphics card: FFmpeg with
 // Direct3D 11 video decoding, on a device of its own so it never holds up the game's drawing. The pictures go into a
 // ring of shared textures that the graphics engine reads directly (third_party/pcsx2/host/gs_movie.cpp).
 // There is no clock here: the game says which picture it is at, so picture and sound cannot drift apart.
@@ -207,10 +207,9 @@ namespace dmc1::movieplayer
                 return true;
             }
 
-            void play(const std::filesystem::path &path)
+            void play(const std::string &name)
             {
-                const auto name = path.u8string();
-                if (avformat_open_input(&file, reinterpret_cast<const char *>(name.c_str()), nullptr, nullptr) < 0)
+                if (avformat_open_input(&file, name.c_str(), nullptr, nullptr) < 0)
                     return; // avformat_find_stream_info is left out: it decodes pictures, and an .mp4 says everything itself
                 const AVCodec *decoder = nullptr;
                 const int stream = av_find_best_stream(file, AVMEDIA_TYPE_VIDEO, -1, -1, &decoder, 0);
@@ -242,7 +241,7 @@ namespace dmc1::movieplayer
         };
     }
 
-    void start(const std::filesystem::path &file)
+    void start(const std::string &file)
     {
         stop();
         if (g_thread.joinable())

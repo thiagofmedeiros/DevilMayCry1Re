@@ -8,6 +8,8 @@
     {"S0502", 46.3, 48.3, "/Sweet dreams."},
     {"S0502", 69.6, 72.0, "/Defeated the Phantom..."},
     {"S0502", 72.8, 74.5, "/Incredible power..."},
+    {"S1402B2U", 10.4, 13.8, "/Dante, I will return."},
+    {"S1402B2U", 14.1, 20.5, "/And I will rule this world!"},
     {"S15_1", 23.1, 28.0, "/The sky...so clear...so blue."},
     {"S15_1", 28.7, 33.8, "The sky is fair, and it'll always be/above everyone's head, no different."},
     {"S15_1", 35.2, 39.8, "Like the sky.../I feel my heart is becoming clear."},

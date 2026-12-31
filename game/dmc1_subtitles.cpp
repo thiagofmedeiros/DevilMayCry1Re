@@ -25,6 +25,8 @@ namespace ps2_syscalls
 
 namespace dmc1
 {
+    bool enlargedMovie(); // dmc1_movies.cpp
+
     constexpr uint32_t kMessageSet = 0x002DD3A0; // (type, line, stop the game)
     constexpr uint32_t kCutsceneLine = 3;
     constexpr uint32_t kOptions = 0x00753F00, kSubtitlesOn = 0x80000000;
@@ -345,6 +347,8 @@ namespace dmc1
         {
             if (time < line.from || time >= line.until || g_movie.compare(0, std::strlen(line.movie), line.movie))
                 continue;
+            if (!std::strcmp(line.movie, "S1402B2U") && !enlargedMovie())
+                continue; // the disc's own has the text in its picture
             std::string text = line.text[0] == '/' ? line.text + 1 : line.text;
             std::replace(text.begin(), text.end(), '/', '\n');
             return gspcsx2::Subtitle(text.c_str());

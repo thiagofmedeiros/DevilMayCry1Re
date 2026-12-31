@@ -1,6 +1,7 @@
 // Native Win32 launcher, same look as the FearEffectRe launcher:
 // dark title band, white body with titled sections, grey footer.
 #include "Launcher.h"
+#include "movie_pack.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -117,7 +118,7 @@ void saveSettings(const LaunchSettings& s) {
 namespace {
 
 enum : int { kIdPath = 101, kIdBrowse, kIdResolution, kIdFullscreen, kIdPlay, kIdQuit, kIdDisplay, kIdVideo,
-             kIdWidescreen, kIdSharpen, kIdHealth, kIdOrbs, kIdFog, kIdSmooth, kIdTextures, kIdHdTextures, kIdBuildMovies, kIdOpenMovies, kIdBuildTextures, kIdGetTextures };
+             kIdWidescreen, kIdSharpen, kIdHealth, kIdOrbs, kIdFog, kIdSmooth, kIdTextures, kIdHdTextures, kIdBuildMovies, kIdOpenMovies, kIdBuildTextures, kIdGetTextures, kIdGetMovies };
 
 struct State {
     HWND path = nullptr, combo = nullptr, full = nullptr, display = nullptr, video = nullptr;
@@ -327,11 +328,38 @@ void downloadTextures(HWND hwnd) {
         MessageBoxW(hwnd, L"Could not start the texture downloader.", title, MB_OK | MB_ICONWARNING);
 }
 
+// ai/download_movies.ps1 fetches the 4K movies already made.
+void downloadMovies(HWND hwnd) {
+    const wchar_t* title = L"Download 4K movies";
+    const fs::path dir = exeDirW(), script = dir / L"ai" / L"download_movies.ps1";
+    std::error_code ec;
+    if (!fs::exists(script, ec)) {
+        MessageBoxW(hwnd, L"The movie downloader (ai\\download_movies.ps1) is missing.", title, MB_OK | MB_ICONWARNING);
+        return;
+    }
+    if (MessageBoxW(hwnd,
+                    L"This downloads the game's movies in 4K, already made with the SeedVR2 AI model, from Google Drive into "
+                    L"mods\\movies\\movies.pack.\n\n"
+                    L"- The download is 2.5 GB, and that much disk space must be free.\n"
+                    L"- Movies you built yourself are kept in another file next to it.\n"
+                    L"- With Dante's other costume, four scenes still show the original movies.\n\n"
+                    L"It runs in its own window. Close that window to stop; the next time it continues where it stopped. "
+                    L"When it is done, choose \"SeedVR2\" under Movies.\n\nStart now?",
+                    title, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
+        return;
+    if (!startConsole(L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"" + script.wstring() + L"\" -Movies \"" +
+                          (dir / L"mods" / L"movies").wstring() + L"\"",
+                      dir.wstring()))
+        MessageBoxW(hwnd, L"Could not start the movie downloader.", title, MB_OK | MB_ICONWARNING);
+}
+
 int movieCount() {
     std::error_code ec;
-    int n = 0;
-    for (auto& e : fs::directory_iterator(fs::path(exeDirW()) / L"mods" / L"movies", ec))
-        if (e.path().extension() == L".mp4") ++n;
+    const fs::path dir = fs::path(exeDirW()) / L"mods" / L"movies";
+    const auto packed = dmc1::packedMovies(dir / L"movies.pack");
+    int n = static_cast<int>(packed.size());
+    for (auto& e : fs::directory_iterator(dir, ec))
+        if (e.path().extension() == L".mp4" && !packed.count(e.path().stem().string())) ++n;
     return n;
 }
 
@@ -354,8 +382,8 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             switch (LOWORD(wp)) {
                 case kIdVideo:
                     if (HIWORD(wp) == CBN_SELCHANGE && SendMessageW(st->video, CB_GETCURSEL, 0, 0) == 1 && movieCount() == 0)
-                        MessageBoxW(hwnd, L"No SeedVR2 movies have been built yet, so the original movies will play.\n\n"
-                                          L"Press \"Build SeedVR2 movies\x2026\" to make them (GPU, takes hours).",
+                        MessageBoxW(hwnd, L"There are no SeedVR2 movies yet, so the original movies will play.\n\n"
+                                          L"Press \"Download 4K movies\x2026\" to get them (2.5 GB).",
                                     L"SeedVR2 movies", MB_OK | MB_ICONINFORMATION);
                     return 0;
                 case kIdHdTextures:
@@ -404,8 +432,8 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         return 0;
                     }
                     if (MessageBoxW(hwnd,
-                                    L"This enlarges all 21 movies with SeedVR2 on the graphics card (CUDA) to 4K, "
-                                    L"into mods\\movies.\n\nIt takes about 30 hours on an RTX 3090 "
+                                    L"This enlarges the 13 movies with SeedVR2 on the graphics card (CUDA) to 4K, "
+                                    L"into one file, mods\\movies\\movies.pack.\n\nIt takes about 15 hours on an RTX 3090 "
                                     L"class card, with about 14 GB of memory free on the PC. It can be stopped by closing its window and "
                                     L"resumed later (finished movies are kept).\n\nStart now?",
                                     L"Build SeedVR2 movies", MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
@@ -424,6 +452,7 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     buildTextures(hwnd, reinterpret_cast<HWND>(lp), windowText(st->path));
                     return 0;
                 case kIdGetTextures: downloadTextures(hwnd); return 0;
+                case kIdGetMovies: downloadMovies(hwnd); return 0;
                 case kIdOpenMovies: {
                     const fs::path p = fs::path(exeDirW()) / L"mods" / L"movies";
                     std::error_code ec;
@@ -476,7 +505,7 @@ bool runLauncher(LaunchSettings& settings) {
     RegisterClassW(&wc);
 
     const int L = 24, colW = 272, R = L + colW + 28, top = kHeaderH + 16;
-    const int leftBottom = top + 56 + 8 + 26 + 34 + (multiDisplay ? 32 : 0) + 34 + 34 + 26 + 40 + 32 + 8;
+    const int leftBottom = top + 56 + 8 + 26 + 34 + (multiDisplay ? 32 : 0) + 34 + 34 + 26 + 40 + 42 + 26 + 32 + 8;
     const int rightBottom = top + 56 + 8 + 26 + 34 + 26 + 26 + 26 + 26 + 26 + 30 + 34 + 26 + 30 + 26 + 8;
     const int bodyBottom = std::max(leftBottom, rightBottom) + 16;
     const int clientH = bodyBottom + kFooterH;
@@ -558,6 +587,12 @@ bool runLauncher(LaunchSettings& settings) {
     HWND buildTex = make(L"BUTTON", L"Build sharper textures\x2026", WS_TABSTOP, L, y, 170, 32, kIdBuildTextures);
     tip(buildTex, L"Makes every texture ahead of time with a large AI model, better than while you play. Needs an NVIDIA graphics "
                   L"card; it can be stopped and resumed.");
+    y += 42;
+    section(L"4K MOVIES", L, y);
+    y += 26;
+    HWND getMovies = make(L"BUTTON", L"Download 4K movies\x2026", WS_TABSTOP, L, y, 170, 32, kIdGetMovies);
+    tip(getMovies, L"Downloads the movies already enlarged with SeedVR2 (2.5 GB); it can be stopped and resumed. "
+                   L"Then choose \"SeedVR2\" under Movies.");
 
     // right column: picture, cheats
     y = top + 56 + 8;
@@ -569,7 +604,7 @@ bool runLauncher(LaunchSettings& settings) {
         SendMessageW(st.video, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
     SendMessageW(st.video, CB_SETCURSEL, static_cast<WPARAM>(settings.video), 0);
     tip(st.video, L"Original: the disc's movies.\nSeedVR2: movies enlarged to 4K by the SeedVR2 AI model, decoded on the "
-                  L"graphics card. Build them first with \"Build SeedVR2 movies\x2026\".");
+                  L"graphics card. Get them first with \"Download 4K movies\x2026\".");
     y += 34;
     st.widescreen = make(L"BUTTON", L"Widescreen (16:9)", WS_TABSTOP | BS_AUTOCHECKBOX, R, y, colW, 22, kIdWidescreen);
     check(st.widescreen, settings.widescreen);
