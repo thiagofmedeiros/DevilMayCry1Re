@@ -91,7 +91,9 @@ All pictures are reduced in size or cropped to fit this page.</sub>
 | **Textures** | Original | 2× resolution: a few repainted, such as Dante and parts of his office, most enlarged and sharpened automatically | 4× resolution, made from the originals; optionally 40 repainted ones from your HD Collection. Or unchanged |
 | **Movies** | 4:3 | About 7 % too wide | Correct proportions; optional AI 4K |
 | **Fog** | Original | Less: none in Dante's office, about half in other places we measured | Original, half or none, your choice |
-| **Motion blur on hits** | Yes | Reported missing by players | Yes |
+| **Motion blur** | Yes: a light trail behind everything that moves, stronger on hits and in some cutscenes | Missing | Yes, lined up to the pixel so that still scenes stay sharp |
+| **Leaving a room** | The picture zooms into a red blur | A coarser version | As on the PS2 |
+| **Underwater and mirror world** | Blurred and rippling | A simple wave, without the blur | As on the PS2 |
 | **Subtitles** | Many lines blank (US disc) | Complete | Complete, at screen resolution |
 | **Text at doors and items** | Slow typing | Slow typing | Fast |
 | **Dante's guns with a far camera** | Can be silent | Not compared | Always audible |

@@ -30,6 +30,7 @@ public:
 	static bool GSC_DevilMayCry(GSRendererHW& r, int& skip); // host/gs_dmc1.cpp
 	static bool OI_DevilMayCry(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t);
 	static bool IsMist_DevilMayCry(GSRendererHW& r);
+	static void FitTrail_DevilMayCry(GSHWDrawConfig& conf, float scale, float ofx, float ofy, const GSVector2i& size);
 #endif
 
 	static bool OI_PointListPalette(GSRendererHW& r, GSTexture* rt, GSTexture* ds, GSTextureCache::Source* t);

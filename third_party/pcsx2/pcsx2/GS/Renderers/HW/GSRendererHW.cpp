@@ -9799,6 +9799,9 @@ __ri void GSRendererHW::DrawPrims(GSTextureCache::Target* rt, GSTextureCache::Ta
 	// Vertex shader config
 	float vs_scale_x, vs_scale_y;
 	DetermineVSConfig(rt, rtscale, rtsize, rt_unscaled_size, vs_scale_x, vs_scale_y);
+#ifdef PCSX2_GS_LIBRARY
+	GSHwHack::FitTrail_DevilMayCry(m_conf, rtscale, static_cast<float>(m_context->XYOFFSET.OFX), static_cast<float>(m_context->XYOFFSET.OFY), rtsize);
+#endif
 
 	m_conf.ps.iip = !IsFlatShaded();
 

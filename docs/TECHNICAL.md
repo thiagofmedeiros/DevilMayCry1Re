@@ -25,6 +25,7 @@ Run `build/Release/dmc1_recomp.exe` with no arguments: the launcher opens (pick 
 | Repainted HD Collection textures | made ahead by `tools/hd_textures.py` → `textures_hd/`, looked up before `textures/` (see below) |
 | Infinite health | wraps `Life_down_set` (0x1B6F10) and restores player life (`+0x10A6`) |
 | Fog | `ThinFog` in `third_party/pcsx2/host/gs_dmc1.cpp`: how much of the fog value of every vertex stays (100, 50 or 0 %). The HD Collection has none in Dante's office and about half at the castle gate and on characters in the last fight |
+| Motion blur, room change | `third_party/pcsx2/host/gs_dmc1.cpp`: the game mixes 25 % of the previous field into each new one, half a line apart; at 4K that half line would be a second outline, so `AlignTrail` and `FitTrail_DevilMayCry` (called in `GSRendererHW.cpp`) put it exactly in place. Scenes with a heavy blur (share 56) draw the finished picture back through a rippling mesh from page 160; that mesh says nothing about where the scene was drawn. Copies that are moved or enlarged, such as the red zoom at doors, are left alone. `DMC1_FIELD_BLEND=1`: the original, unaligned mix; `0`: no everyday trail; `DMC1_BLEND_TRACE=1` lists the draws |
 | Experience (red orbs) ×1–×10 | `dmc1_orb_multiplier.cpp`: multiplies every gain of the orb counter (0x754624) and the mission bonus; ranks still use the orbs really collected |
 
 ## Making the textures
